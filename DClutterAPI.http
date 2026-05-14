@@ -1,0 +1,6 @@
+@DClutterAPI_HostAddress = http://localhost:5212
+
+GET {{DClutterAPI_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
