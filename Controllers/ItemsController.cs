@@ -413,6 +413,119 @@ public class ItemsController : ControllerBase
                 }
             }
 
+            // Credentials (ItemTypeId = 5)
+            if (req.ItemTypeId == 5)
+            {
+                var maxCrCmd = new SqlCommand("SELECT ISNULL(MAX(CredentialID), 0) + 1 FROM dbo.Tbl_ItemExt_Resource_Credential_User", conn, tx);
+                var newCrId = Convert.ToInt64(await maxCrCmd.ExecuteScalarAsync());
+
+                var crCmd = new SqlCommand(@"
+                    INSERT INTO dbo.Tbl_ItemExt_Resource_Credential_User
+                        (CredentialID, CredentialID_UserID, ItemID, ItemID_UserID,
+                         Username, Password_Encrypted, Email, PIN_Encrypted, MobileNumber,
+                         Credential_CreatedDate, Credential_LastUpdatedDate)
+                    VALUES (@id, @uid, @itemId, @uid,
+                            @user, @pwd, @email, @pin, @mobile, @now, @now)", conn, tx);
+
+                // Password_Encrypted, Email, PIN_Encrypted are all varbinary — store as UTF-8 bytes locally
+                static byte[]? ToBytes(string? s) =>
+                    string.IsNullOrEmpty(s) ? null : System.Text.Encoding.UTF8.GetBytes(s);
+
+                crCmd.Parameters.AddWithValue("@id", newCrId);
+                crCmd.Parameters.AddWithValue("@uid", req.UserId);
+                crCmd.Parameters.AddWithValue("@itemId", newItemId);
+                crCmd.Parameters.AddWithValue("@user", (object?)req.CredUsername ?? DBNull.Value);
+                crCmd.Parameters.Add("@pwd",   System.Data.SqlDbType.VarBinary, -1).Value = (object?)ToBytes(req.CredPassword) ?? DBNull.Value;
+                crCmd.Parameters.Add("@email", System.Data.SqlDbType.VarBinary, -1).Value = (object?)ToBytes(req.CredEmail)    ?? DBNull.Value;
+                crCmd.Parameters.Add("@pin",   System.Data.SqlDbType.VarBinary, -1).Value = (object?)ToBytes(req.CredPin)      ?? DBNull.Value;
+                crCmd.Parameters.AddWithValue("@mobile", (object?)req.CredMobile ?? DBNull.Value);
+                crCmd.Parameters.AddWithValue("@now", now);
+                await crCmd.ExecuteNonQueryAsync();
+            }
+
+            // Entity (ItemTypeId = 8)
+            if (req.ItemTypeId == 8)
+            {
+                var maxEntCmd = new SqlCommand("SELECT ISNULL(MAX(EntityID), 0) + 1 FROM dbo.Tbl_ItemExt_Resource_Entity_User", conn, tx);
+                var newEntId = Convert.ToInt64(await maxEntCmd.ExecuteScalarAsync());
+
+                var entCmd = new SqlCommand(@"
+                    INSERT INTO dbo.Tbl_ItemExt_Resource_Entity_User
+                        (EntityID, EntityID_UserID, ItemID, ItemID_UserID,
+                         Website_URL, Availability_Hours,
+                         Entity_CreatedDate, Entity_LastUpdatedDate)
+                    VALUES (@id, @uid, @itemId, @uid,
+                            @website, @hours, @now, @now)", conn, tx);
+
+                entCmd.Parameters.AddWithValue("@id", newEntId);
+                entCmd.Parameters.AddWithValue("@uid", req.UserId);
+                entCmd.Parameters.AddWithValue("@itemId", newItemId);
+                entCmd.Parameters.AddWithValue("@website", (object?)req.EntityWebsiteUrl ?? DBNull.Value);
+                entCmd.Parameters.AddWithValue("@hours", (object?)req.EntityAvailabilityHours ?? DBNull.Value);
+                entCmd.Parameters.AddWithValue("@now", now);
+                await entCmd.ExecuteNonQueryAsync();
+            }
+
+            // Location (ItemTypeId = 9, Variant 30)
+            if (req.ItemTypeId == 9 && req.VariantId == 30)
+            {
+                var maxLocCmd = new SqlCommand("SELECT ISNULL(MAX(LocationID), 0) + 1 FROM dbo.Tbl_ItemExt_Resource_Location_User", conn, tx);
+                var newLocId = Convert.ToInt64(await maxLocCmd.ExecuteScalarAsync());
+
+                var locCmd = new SqlCommand(@"
+                    INSERT INTO dbo.Tbl_ItemExt_Resource_Location_User
+                        (LocationID, LocationID_UserID, ItemID, ItemID_UserID,
+                         Location_MapsLink, Location_Latitude, Location_Longitude,
+                         Location_Directions, Location_Keywords,
+                         Location_CreatedDate, Location_LastUpDatedDate)
+                    VALUES (@id, @uid, @itemId, @uid,
+                            @maps, @lat, @lng, @dir, @kw, @now, @now)", conn, tx);
+
+                locCmd.Parameters.AddWithValue("@id", newLocId);
+                locCmd.Parameters.AddWithValue("@uid", req.UserId);
+                locCmd.Parameters.AddWithValue("@itemId", newItemId);
+                locCmd.Parameters.AddWithValue("@maps", (object?)req.LocationMapsLink ?? DBNull.Value);
+                locCmd.Parameters.AddWithValue("@lat", (object?)req.LocationLatitude ?? DBNull.Value);
+                locCmd.Parameters.AddWithValue("@lng", (object?)req.LocationLongitude ?? DBNull.Value);
+                locCmd.Parameters.AddWithValue("@dir", (object?)req.LocationDirections ?? DBNull.Value);
+                locCmd.Parameters.AddWithValue("@kw", (object?)req.LocationKeywords ?? DBNull.Value);
+                locCmd.Parameters.AddWithValue("@now", now);
+                await locCmd.ExecuteNonQueryAsync();
+            }
+
+            // Address (ItemTypeId = 9, Variant 35)
+            if (req.ItemTypeId == 9 && req.VariantId == 35)
+            {
+                var maxAdrCmd = new SqlCommand("SELECT ISNULL(MAX(AddressID), 0) + 1 FROM dbo.Tbl_ItemExt_Resource_Address_User", conn, tx);
+                var newAdrId = Convert.ToInt64(await maxAdrCmd.ExecuteScalarAsync());
+
+                var adrCmd = new SqlCommand(@"
+                    INSERT INTO dbo.Tbl_ItemExt_Resource_Address_User
+                        (AddressID, AddressID_UserID, ItemID, ItemID_UserID,
+                         HouseFlat_Number, BuildingName, Area, Street,
+                         City, State, PostalCode, Country,
+                         Address_IsPrimary, Address_IsActive, Address_Sequence,
+                         Address_CreatedDate, Address_LastUpdatedDate)
+                    VALUES (@id, @uid, @itemId, @uid,
+                            @house, @bldg, @area, @street,
+                            @city, @state, @postal, @country,
+                            1, 1, 1, @now, @now)", conn, tx);
+
+                adrCmd.Parameters.AddWithValue("@id", newAdrId);
+                adrCmd.Parameters.AddWithValue("@uid", req.UserId);
+                adrCmd.Parameters.AddWithValue("@itemId", newItemId);
+                adrCmd.Parameters.AddWithValue("@house", (object?)req.AddressHouseFlat ?? DBNull.Value);
+                adrCmd.Parameters.AddWithValue("@bldg", (object?)req.AddressBuilding ?? DBNull.Value);
+                adrCmd.Parameters.AddWithValue("@area", (object?)req.AddressArea ?? DBNull.Value);
+                adrCmd.Parameters.AddWithValue("@street", (object?)req.AddressStreet ?? DBNull.Value);
+                adrCmd.Parameters.AddWithValue("@city", (object?)req.AddressCity ?? DBNull.Value);
+                adrCmd.Parameters.AddWithValue("@state", (object?)req.AddressState ?? DBNull.Value);
+                adrCmd.Parameters.AddWithValue("@postal", (object?)req.AddressPostalCode ?? DBNull.Value);
+                adrCmd.Parameters.AddWithValue("@country", (object?)req.AddressCountry ?? DBNull.Value);
+                adrCmd.Parameters.AddWithValue("@now", now);
+                await adrCmd.ExecuteNonQueryAsync();
+            }
+
             tx.Commit();
             return Ok(new CreateItemResponse { Success = true, ItemId = newItemId });
         }
