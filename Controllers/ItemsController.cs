@@ -263,7 +263,7 @@ public class ItemsController : ControllerBase
                 await mtgCmd.ExecuteNonQueryAsync();
             }
 
-            // Save schedule if provided
+            // Save schedule if provided (Activity types)
             if (req.ScheduleFrom.HasValue)
             {
                 var maxSchCmd = new SqlCommand("SELECT ISNULL(MAX(ActivityScheduleID), 0) + 1 FROM dbo.Tbl_ItemExt_Activity_Schedule_User", conn, tx);
@@ -292,12 +292,209 @@ public class ItemsController : ControllerBase
                 await schCmd.ExecuteNonQueryAsync();
             }
 
+            // Note (ItemTypeId = 6)
+            if (req.ItemTypeId == 6 && !string.IsNullOrWhiteSpace(req.NoteContent))
+            {
+                var maxNoteCmd = new SqlCommand("SELECT ISNULL(MAX(NoteID), 0) + 1 FROM dbo.Tbl_ItemExt_Generic_Note_User", conn, tx);
+                var newNoteId = Convert.ToInt64(await maxNoteCmd.ExecuteScalarAsync());
+
+                // Combine title + content into Notes column (table has no separate title column)
+                var noteText = string.IsNullOrWhiteSpace(req.NoteTitle)
+                    ? req.NoteContent
+                    : $"{req.NoteTitle}\n\n{req.NoteContent}";
+
+                var noteCmd = new SqlCommand(@"
+                    INSERT INTO dbo.Tbl_ItemExt_Generic_Note_User
+                        (NoteID, NoteID_UserID, ItemID, ItemID_UserID,
+                         Notes, Note_CreatedDate, Note_LastUpdatedDate)
+                    VALUES (@id, @uid, @itemId, @uid,
+                            @notes, @now, @now)", conn, tx);
+
+                noteCmd.Parameters.AddWithValue("@id", newNoteId);
+                noteCmd.Parameters.AddWithValue("@uid", req.UserId);
+                noteCmd.Parameters.AddWithValue("@itemId", newItemId);
+                noteCmd.Parameters.AddWithValue("@notes", noteText);
+                noteCmd.Parameters.AddWithValue("@now", now);
+                await noteCmd.ExecuteNonQueryAsync();
+            }
+
+            // HyperLink (ItemTypeId = 7)
+            if (req.ItemTypeId == 7 && !string.IsNullOrWhiteSpace(req.HyperlinkUrl))
+            {
+                var maxHlCmd = new SqlCommand("SELECT ISNULL(MAX(HyperLinkID), 0) + 1 FROM dbo.Tbl_ItemExt_Resource_Hyperlink_User", conn, tx);
+                var newHlId = Convert.ToInt64(await maxHlCmd.ExecuteScalarAsync());
+
+                var hlCmd = new SqlCommand(@"
+                    INSERT INTO dbo.Tbl_ItemExt_Resource_Hyperlink_User
+                        (HyperLinkID, HyperLinkID_UserID, ItemID, ItemID_UserID,
+                         Hyperlink_URL, Hyperlink_Description,
+                         Hyperlink_CreatedDate, Hyperlink_LastUpdatedDate)
+                    VALUES (@id, @uid, @itemId, @uid,
+                            @url, @desc, @now, @now)", conn, tx);
+
+                hlCmd.Parameters.AddWithValue("@id", newHlId);
+                hlCmd.Parameters.AddWithValue("@uid", req.UserId);
+                hlCmd.Parameters.AddWithValue("@itemId", newItemId);
+                hlCmd.Parameters.AddWithValue("@url", req.HyperlinkUrl);
+                hlCmd.Parameters.AddWithValue("@desc", (object?)req.HyperlinkDescription ?? DBNull.Value);
+                hlCmd.Parameters.AddWithValue("@now", now);
+                await hlCmd.ExecuteNonQueryAsync();
+            }
+
+            // Contact (ItemTypeId = 3) — write contact ext + optional phone + optional email
+            if (req.ItemTypeId == 3)
+            {
+                var maxCtCmd = new SqlCommand("SELECT ISNULL(MAX(ContactID), 0) + 1 FROM dbo.Tbl_ItemExt_Resource_Contact_User", conn, tx);
+                var newCtId = Convert.ToInt64(await maxCtCmd.ExecuteScalarAsync());
+
+                var ctCmd = new SqlCommand(@"
+                    INSERT INTO dbo.Tbl_ItemExt_Resource_Contact_User
+                        (ContactID, ContactID_UserID, ItemID, ItemID_UserID,
+                         Contact_IsEmergencyContact, Contact_IsPersonal,
+                         Contact_CreatedDate, Contact_LastUpdatedDate)
+                    VALUES (@id, @uid, @itemId, @uid,
+                            @isEmergency, @isPersonal, @now, @now)", conn, tx);
+
+                ctCmd.Parameters.AddWithValue("@id", newCtId);
+                ctCmd.Parameters.AddWithValue("@uid", req.UserId);
+                ctCmd.Parameters.AddWithValue("@itemId", newItemId);
+                ctCmd.Parameters.AddWithValue("@isEmergency", req.ContactIsEmergency);
+                ctCmd.Parameters.AddWithValue("@isPersonal", req.ContactIsPersonal);
+                ctCmd.Parameters.AddWithValue("@now", now);
+                await ctCmd.ExecuteNonQueryAsync();
+
+                // Optional phone number
+                if (!string.IsNullOrWhiteSpace(req.ContactPhone))
+                {
+                    var maxPhCmd = new SqlCommand("SELECT ISNULL(MAX(PhoneNumberID), 0) + 1 FROM dbo.Tbl_ItemExt_Resource_PhoneNumber_User", conn, tx);
+                    var newPhId = Convert.ToInt64(await maxPhCmd.ExecuteScalarAsync());
+
+                    var phCmd = new SqlCommand(@"
+                        INSERT INTO dbo.Tbl_ItemExt_Resource_PhoneNumber_User
+                            (PhoneNumberID, PhoneNumberID_UserID, ItemID, ItemID_UserID,
+                             PhoneNumber, CountryID, PhoneNumber_IsPrimary, PhoneNumber_IsWork,
+                             PhoneNumber_IsActive,
+                             PhoneNumber_CreatedDate, PhoneNumber_LastUpdatedDate)
+                        VALUES (@id, @uid, @itemId, @uid,
+                                @phone, 1, @isPrimary, @isWork, 1, @now, @now)", conn, tx);
+
+                    phCmd.Parameters.AddWithValue("@id", newPhId);
+                    phCmd.Parameters.AddWithValue("@uid", req.UserId);
+                    phCmd.Parameters.AddWithValue("@itemId", newItemId);
+                    phCmd.Parameters.AddWithValue("@phone", req.ContactPhone);
+                    phCmd.Parameters.AddWithValue("@isPrimary", req.ContactPhoneIsPrimary);
+                    phCmd.Parameters.AddWithValue("@isWork", req.ContactPhoneIsWork);
+                    phCmd.Parameters.AddWithValue("@now", now);
+                    await phCmd.ExecuteNonQueryAsync();
+                }
+
+                // Optional email
+                if (!string.IsNullOrWhiteSpace(req.ContactEmail))
+                {
+                    var maxEmCmd = new SqlCommand("SELECT ISNULL(MAX(EmailID), 0) + 1 FROM dbo.Tbl_ItemExt_Resource_Email_User", conn, tx);
+                    var newEmId = Convert.ToInt64(await maxEmCmd.ExecuteScalarAsync());
+
+                    var emCmd = new SqlCommand(@"
+                        INSERT INTO dbo.Tbl_ItemExt_Resource_Email_User
+                            (EmailID, EmailID_UserID, ItemID, ItemID_UserID,
+                             Email_Address, Email_IsPrimary, Email_Sequence, Email_IsActive, Email_IsWork,
+                             Email_CreatedDate, Email_LastUpdatedDate)
+                        VALUES (@id, @uid, @itemId, @uid,
+                                @email, @isPrimary, 1, 1, @isWork, @now, @now)", conn, tx);
+
+                    emCmd.Parameters.AddWithValue("@id", newEmId);
+                    emCmd.Parameters.AddWithValue("@uid", req.UserId);
+                    emCmd.Parameters.AddWithValue("@itemId", newItemId);
+                    emCmd.Parameters.AddWithValue("@email", req.ContactEmail);
+                    emCmd.Parameters.AddWithValue("@isPrimary", true);
+                    emCmd.Parameters.AddWithValue("@isWork", req.ContactEmailIsWork);
+                    emCmd.Parameters.AddWithValue("@now", now);
+                    await emCmd.ExecuteNonQueryAsync();
+                }
+            }
+
             tx.Commit();
             return Ok(new CreateItemResponse { Success = true, ItemId = newItemId });
         }
         catch (Exception ex)
         {
             return Ok(new CreateItemResponse { Success = false, Message = ex.Message });
+        }
+    }
+
+    [HttpGet("countries")]
+    public async Task<ActionResult> GetCountries()
+    {
+        try
+        {
+            using var conn = _db.GetConnection();
+            await conn.OpenAsync();
+            using var cmd = new SqlCommand("SELECT DISTINCT TOP 5 CountryID FROM dbo.Tbl_ItemExt_Resource_PhoneNumber_User", conn);
+            var rows = new List<object>();
+            using var r = await cmd.ExecuteReaderAsync();
+            while (await r.ReadAsync()) rows.Add(new { countryId = r[0] == DBNull.Value ? 0 : Convert.ToInt64(r[0]) });
+            return Ok(new { success = true, countries = rows });
+        }
+        catch (Exception ex) { return Ok(new { success = false, message = ex.Message }); }
+    }
+
+    [HttpGet("schema/{tableName}")]
+    public async Task<ActionResult> GetTableSchema(string tableName)
+    {
+        try
+        {
+            using var conn = _db.GetConnection();
+            await conn.OpenAsync();
+            using var cmd = new SqlCommand(
+                "SELECT COLUMN_NAME, DATA_TYPE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = @t ORDER BY ORDINAL_POSITION", conn);
+            cmd.Parameters.AddWithValue("@t", tableName);
+            var cols = new List<object>();
+            using var r = await cmd.ExecuteReaderAsync();
+            while (await r.ReadAsync()) cols.Add(new { col = r[0].ToString(), type = r[1].ToString() });
+            return Ok(new { success = true, cols });
+        }
+        catch (Exception ex) { return Ok(new { success = false, message = ex.Message }); }
+    }
+
+    [HttpGet("{userId}/variants")]
+    public async Task<ActionResult> GetVariants(int userId)
+    {
+        try
+        {
+            using var conn = _db.GetConnection();
+            await conn.OpenAsync();
+
+            using var cmd = new SqlCommand(@"
+                SELECT v.ItemType_Variant_ID, v.Variant_Name,
+                       v.ItemType_ID, t.ItemType
+                FROM dbo.Tbl_ItemType_Variant_User v
+                INNER JOIN dbo.Tbl_ItemType_User t
+                        ON t.ItemType_ID = v.ItemType_ID
+                       AND t.UserID_ItemTypeID = v.UserID_ItemType_VariantID
+                WHERE v.UserID_ItemType_VariantID = @userId
+                  AND (v.Variant_IsActive = 1 OR v.Variant_IsActive IS NULL)
+                  AND (v.Variant_IsDeleted = 0 OR v.Variant_IsDeleted IS NULL)
+                ORDER BY v.ItemType_ID, v.ItemType_Variant_ID", conn);
+
+            cmd.Parameters.AddWithValue("@userId", userId);
+
+            var variants = new List<object>();
+            using var reader = await cmd.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                variants.Add(new
+                {
+                    variantId   = Convert.ToInt64(reader["ItemType_Variant_ID"]),
+                    variantName = reader["Variant_Name"].ToString(),
+                    itemTypeId  = Convert.ToInt64(reader["ItemType_ID"]),
+                    itemType    = reader["ItemType"].ToString()
+                });
+            }
+            return Ok(new { success = true, variants });
+        }
+        catch (Exception ex)
+        {
+            return Ok(new { success = false, message = ex.Message });
         }
     }
 
