@@ -535,40 +535,6 @@ public class ItemsController : ControllerBase
         }
     }
 
-    [HttpGet("countries")]
-    public async Task<ActionResult> GetCountries()
-    {
-        try
-        {
-            using var conn = _db.GetConnection();
-            await conn.OpenAsync();
-            using var cmd = new SqlCommand("SELECT DISTINCT TOP 5 CountryID FROM dbo.Tbl_ItemExt_Resource_PhoneNumber_User", conn);
-            var rows = new List<object>();
-            using var r = await cmd.ExecuteReaderAsync();
-            while (await r.ReadAsync()) rows.Add(new { countryId = r[0] == DBNull.Value ? 0 : Convert.ToInt64(r[0]) });
-            return Ok(new { success = true, countries = rows });
-        }
-        catch (Exception ex) { return Ok(new { success = false, message = ex.Message }); }
-    }
-
-    [HttpGet("schema/{tableName}")]
-    public async Task<ActionResult> GetTableSchema(string tableName)
-    {
-        try
-        {
-            using var conn = _db.GetConnection();
-            await conn.OpenAsync();
-            using var cmd = new SqlCommand(
-                "SELECT COLUMN_NAME, DATA_TYPE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = @t ORDER BY ORDINAL_POSITION", conn);
-            cmd.Parameters.AddWithValue("@t", tableName);
-            var cols = new List<object>();
-            using var r = await cmd.ExecuteReaderAsync();
-            while (await r.ReadAsync()) cols.Add(new { col = r[0].ToString(), type = r[1].ToString() });
-            return Ok(new { success = true, cols });
-        }
-        catch (Exception ex) { return Ok(new { success = false, message = ex.Message }); }
-    }
-
     [HttpGet("{userId}/variants")]
     public async Task<ActionResult> GetVariants(int userId)
     {
