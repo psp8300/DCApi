@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Data.SqlClient;
+using MySqlConnector;
 using DClutterAPI.Models;
 using DClutterAPI.Services;
 
@@ -21,11 +21,12 @@ public class ActivityController : ControllerBase
             using var conn = _db.GetConnection();
             await conn.OpenAsync();
 
-            using var cmd = new SqlCommand(@"
-                SELECT TOP 50 log_id, activity_id, date, duration_minutes, notes, created_at
-                FROM dbo.Tbl_ActivityLog_2
+            using var cmd = new MySqlCommand(@"
+                SELECT log_id, activity_id, `date`, duration_minutes, notes, created_at
+                FROM Tbl_ActivityLog_2
                 WHERE user_id = @userId
-                ORDER BY created_at DESC", conn);
+                ORDER BY created_at DESC
+                LIMIT 50", conn);
 
             cmd.Parameters.AddWithValue("@userId", userId);
 

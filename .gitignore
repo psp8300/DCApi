@@ -14,3 +14,8 @@ x86/
 ## NuGet
 *.nupkg
 packages/
+
+## Secrets — environment-specific config with real connection strings
+appsettings.Production.json
+.env
+publish/

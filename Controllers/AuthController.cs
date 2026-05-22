@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Data.SqlClient;
+using MySqlConnector;
 using DClutterAPI.Models;
 using DClutterAPI.Services;
 
@@ -24,9 +24,9 @@ public class AuthController : ControllerBase
             using var conn = _db.GetConnection();
             await conn.OpenAsync();
 
-            using var cmd = new SqlCommand(@"
+            using var cmd = new MySqlCommand(@"
                 SELECT User_ID, User_DisplayName, User_Name, User_Email
-                FROM dbo.Tbl_UserID
+                FROM Tbl_UserID
                 WHERE (User_Email = @username OR User_Name = @username)
                   AND User_Password = @password
                   AND is_UserID_Active = 1", conn);

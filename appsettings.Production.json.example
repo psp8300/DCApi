@@ -1,0 +1,13 @@
+{
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  },
+  "AllowedHosts": "*",
+  "ConnectionStrings": {
+    "DefaultConnection": "Server=<tidb-host>;Port=4000;Database=shiva;User ID=<tidb-user>;Password=<tidb-password>;SslMode=VerifyFull;SslCa=/home/opc/dcapi/tidb-ca.pem;Connection Timeout=30;Default Command Timeout=60;"
+  },
+  "AllowedOrigins": "https://your-frontend-origin"
+}

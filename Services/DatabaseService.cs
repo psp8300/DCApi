@@ -1,4 +1,4 @@
-using Microsoft.Data.SqlClient;
+using MySqlConnector;
 
 namespace DClutterAPI.Services;
 
@@ -8,9 +8,9 @@ public class DatabaseService
 
     public DatabaseService(IConfiguration configuration)
     {
-        _connectionString = configuration.GetConnectionString("LocalDB")
-            ?? throw new InvalidOperationException("LocalDB connection string is missing.");
+        _connectionString = configuration.GetConnectionString("DefaultConnection")
+            ?? throw new InvalidOperationException("DefaultConnection connection string is missing.");
     }
 
-    public SqlConnection GetConnection() => new SqlConnection(_connectionString);
+    public MySqlConnection GetConnection() => new MySqlConnection(_connectionString);
 }
